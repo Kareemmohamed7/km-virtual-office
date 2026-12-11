@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>K&M Digital — المقر الافتراضي</title>
+<meta name="theme-color" content="#070b14" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+<div id="app">
+  <header class="topbar" id="topbar">
+    <button class="burger" id="burger" aria-label="القائمة" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="brand">
+      <div class="logo">K<span>&amp;</span>M</div>
+      <div class="brand-text">
+        <strong>K&amp;M Digital</strong>
+        <span>المقر الافتراضي</span>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-nav="home" class="active">المقر 3D</button>
+      <button data-nav="board">لوحة المهام</button>
+      <button data-nav="today">لوحة اليوم</button>
+      <button data-nav="map">الخريطة</button>
+      <button data-nav="settings">الإعدادات</button>
+    </nav>
+    <div class="top-actions">
+      <span class="demo-chip" title="كل الأسماء والأقسام والمهام هنا تجريبية وقابلة للحذف">بيانات تجريبية</span>
+      <button class="ghost" id="modeToggle">عرض 2D</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <div id="scene" class="scene"></div>
+    <div id="view2d" class="view2d" hidden></div>
+
+    <div class="hint" id="hint">
+      <span class="dot"></span>
+      اسحب للنظر · WASD أو الأسهم للحركة · دوس على أي شخص أو قسم
+    </div>
+
+    <div class="joystick" id="joystick" hidden>
+      <div class="stick" id="stick"></div>
+    </div>
+
+    <div class="scene-actions">
+      <button class="round" id="btnBoard" title="لوحة المهام">📋</button>
+      <button class="round" id="btnToday" title="لوحة اليوم">🔔</button>
+      <button class="round" id="btnMap" title="الخريطة">🗺️</button>
+    </div>
+
+    <div class="backdrop" id="backdrop" hidden></div>
+    <aside class="panel" id="panel" hidden aria-live="polite"></aside>
+
+    <div class="welcome" id="welcome">
+      <div class="welcome-card">
+        <div class="logo big">K<span>&amp;</span>M</div>
+        <h1>مقر K&amp;M Digital الافتراضي</h1>
+        <p>نسخة تصميم تقدر تدخلها وتتحرك فيها. دوس على أي شخص تشوف ملفه ومهامه، وعلى أي قسم تشوف شغله، وعلى لوحة الحائط تفتح لوحة المهام.</p>
+        <ul>
+          <li><b>اسحب</b> بالماوس أو بإصبعك عشان تبص حوالين</li>
+          <li><b>WASD / الأسهم</b> أو <b>دوس على الأرض</b> عشان تمشي</li>
+          <li>على الموبايل: <b>عصا التحكم</b> تحت على اليمين</li>
+        </ul>
+        <p class="note">كل الأسماء والأقسام والمهام هنا <b>بيانات تجريبية</b>، وتقدر تعدّلها أو تمسحها من الإعدادات.</p>
+        <div class="welcome-actions">
+          <button class="primary" id="startBtn">ادخل المقر</button>
+          <button class="ghost" id="start2dBtn">افتحه بعرض 2D</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  </main>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
