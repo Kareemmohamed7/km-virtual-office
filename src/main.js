@@ -242,15 +242,19 @@ function boot() {
 
 function setMode(twoD) {
   is2D = twoD;
+  const sceneActions = document.querySelector('.scene-actions');
   if (twoD) {
     show2D();
     sceneHost.style.display = 'none';
     joystick.hidden = true;
+    // the floating 3D shortcuts would sit on top of the 2D heading
+    if (sceneActions) sceneActions.style.display = 'none';
     modeBtn.textContent = 'عرض 3D';
     if (rig) rig.enabled = false;
   } else {
     hide2D();
     sceneHost.style.display = '';
+    if (sceneActions) sceneActions.style.display = '';
     if (window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) joystick.hidden = false;
     modeBtn.textContent = 'عرض 2D';
     if (rig) { rig.enabled = true; rig.apply(); }
