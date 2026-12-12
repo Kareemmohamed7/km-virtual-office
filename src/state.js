@@ -1,4 +1,7 @@
-// Demo data + tiny store with localStorage persistence.
+// Server-backed store. All data comes from /api/bootstrap (D1 behind a Worker),
+// so two devices logged into the same company see the same rows.
+import { call } from './api.js';
+
 export const STATES = [
   { id: 'new', label: 'جديدة', color: '#60a5fa' },
   { id: 'doing', label: 'قيد التنفيذ', color: '#f59e0b' },
@@ -9,139 +12,108 @@ export const STATES = [
 export const stateLabel = (id) => (STATES.find((s) => s.id === id) || STATES[0]).label;
 export const stateColor = (id) => (STATES.find((s) => s.id === id) || STATES[0]).color;
 
-const KEY = 'km-virtual-office-v1';
-let counter = 0;
-export const uid = (p = 'id') => `${p}-${Date.now().toString(36)}-${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const KIND_LABEL = { real: 'موظف بحساب', demo: 'شخصية تجريبية', ai: 'مساعد آلي' };
+export const kindLabel = (k) => KIND_LABEL[k] || 'شخصية تجريبية';
 
 const day = 86400000;
-const iso = (offsetDays) => {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  return new Date(d.getTime() + offsetDays * day).toISOString();
+export const uid = (p = 'id') => `${p}-${Math.random().toString(36).slice(2, 10)}`;
+
+const empty = {
+  user: null,
+  can: {},
+  company: { name: 'K&M Digital', tagline: 'المقر الافتراضي' },
+  settings: { crmEnabled: true },
+  departments: [],
+  people: [],
+  tasks: [],
+  leads: [],
+  projects: [],
+  activity: [],
+  todayBoard: { late: [], today: [], needsOwner: [] },
+  integrations: [],
+  invites: [],
 };
-const minsAgo = (m) => new Date(Date.now() - m * 60000).toISOString();
 
-function makeDemo() {
-  const departments = [
-    { id: 'mgmt', name: 'الإدارة', color: '#8b5cf6', desc: 'القرارات، التسعير، ومتابعة كل المشاريع', demo: true },
-    { id: 'ops', name: 'التشغيل', color: '#22d3ee', desc: 'تنظيم الشغل والمواعيد والتسليم', demo: true },
-    { id: 'prod', name: 'الإنتاج', color: '#f59e0b', desc: 'تطوير ومواقع وتصميم', demo: true },
-    { id: 'sales', name: 'التسويق والمبيعات', color: '#34d399', desc: 'العروض، العملاء الجدد، والمحتوى', demo: true },
-    { id: 'support', name: 'خدمة العملاء', color: '#f472b6', desc: 'الرد على العملاء ومتابعة الطلبات', demo: true },
-  ];
-
-  const people = [
-    {
-      id: 'p-owner', name: 'كريم (أنت)', role: 'المالك والمدير العام', deptId: 'mgmt',
-      responsibilities: ['قرارات المشاريع', 'التسعير والعروض', 'اعتماد التسليم'],
-      lastUpdate: 'بيراجع عرض سعر لمشروع جديد',
-      updatedAt: minsAgo(35), owner: true, demo: true, color: '#8b5cf6',
-    },
-    {
-      id: 'p-mona', name: 'منى عبد الرحمن', role: 'مديرة التشغيل', deptId: 'ops',
-      responsibilities: ['جدول التسليم', 'متابعة المهام المتأخرة', 'تنسيق بين الأقسام'],
-      lastUpdate: 'رتّبت مواعيد تسليم الأسبوع', updatedAt: minsAgo(120), demo: true, color: '#22d3ee',
-    },
-    {
-      id: 'p-ahmed', name: 'أحمد سامي', role: 'قائد الإنتاج (تطوير)', deptId: 'prod',
-      responsibilities: ['تطوير المواقع', 'مراجعة الكود', 'النشر على السيرفر'],
-      lastUpdate: 'خلّص صفحة الهبوط وبيراجع الريسبونس', updatedAt: minsAgo(25), demo: true, color: '#f59e0b',
-    },
-    {
-      id: 'p-sara', name: 'سارة خالد', role: 'مصممة UI/UX', deptId: 'prod',
-      responsibilities: ['تصميم الواجهات', 'هوية بصرية', 'مراجعة التصاميم مع العميل'],
-      lastUpdate: 'بترسم تصميم مقر الشركة 3D', updatedAt: minsAgo(12), demo: true, color: '#fb923c',
-    },
-    {
-      id: 'p-youssef', name: 'يوسف حسن', role: 'مسؤول تسويق ومبيعات', deptId: 'sales',
-      responsibilities: ['عروض الأسعار', 'متابعة العملاء المحتملين', 'محتوى السوشيال'],
-      lastUpdate: 'بعته ٣ عروض أسعار امبارح', updatedAt: minsAgo(210), demo: true, color: '#34d399',
-    },
-    {
-      id: 'p-nada', name: 'ندى فؤاد', role: 'خدمة العملاء', deptId: 'support',
-      responsibilities: ['الرد على العملاء', 'متابعة الطلبات', 'تجميع الملاحظات'],
-      lastUpdate: 'قافلة تكتين مفتوحين مع عميل', updatedAt: minsAgo(65), demo: true, color: '#f472b6',
-    },
-  ];
-
-  const t = (title, state, ownerId, deptId, due, priority, extra = {}) => ({
-    id: uid('t'), title, state, ownerId, deptId, due, priority,
-    desc: extra.desc || '', needsOwner: !!extra.needsOwner, demo: true,
-    updatedAt: minsAgo(extra.mins || 60), createdAt: minsAgo(600),
-  });
-
-  const tasks = [
-    t('تسليم صفحة هبوط عميل المطعم', 'review', 'p-ahmed', 'prod', iso(0), 'عالي', { desc: 'الصفحة جاهزة ومحتاجة مراجعة أخيرة قبل التسليم.' }),
-    t('عرض سعر مشروع المتجر الجديد', 'review', 'p-owner', 'mgmt', iso(0), 'عالي', { needsOwner: true, desc: 'محتاج قرارك في السعر النهائي.' }),
-    t('تصميم مقر الشركة الافتراضي 3D', 'doing', 'p-sara', 'prod', iso(1), 'عالي', { desc: 'نسخة التصميم اللي بتشوفها دلوقتي.' }),
-    t('جدول تسليم المشاريع لشهر ديسمبر', 'doing', 'p-mona', 'ops', iso(1), 'متوسط'),
-    t('متابعة ٣ عملاء محتملين', 'doing', 'p-youssef', 'sales', iso(0), 'متوسط'),
-    t('الرد على تكت دعم متأخر', 'new', 'p-nada', 'support', iso(-1), 'عالي', { desc: 'عميل مستني رد من امبارح.' }),
-    t('مراجعة فاتورة السيرفر الشهري', 'new', 'p-mona', 'ops', iso(-2), 'متوسط'),
-    t('كتابة محتوى ٣ بوستات', 'new', 'p-youssef', 'sales', iso(2), 'منخفض'),
-    t('تحديث بيانات العملاء في الشيت', 'new', 'p-nada', 'support', iso(3), 'منخفض'),
-    t('قرار: نجدد عقد الاستضافة ولا ننقل؟', 'new', 'p-owner', 'mgmt', iso(0), 'عالي', { needsOwner: true, desc: 'محتاج قرارك قبل نهاية الأسبوع.' }),
-    t('تسليم هوية بصرية لعميل جديد', 'done', 'p-sara', 'prod', iso(-3), 'متوسط'),
-    t('نشر ٥ فيديوهات تيك توك', 'done', 'p-youssef', 'sales', iso(-1), 'متوسط'),
-    t('إصلاح مشكلة في تسجيل الدخول', 'done', 'p-ahmed', 'prod', iso(-2), 'عالي'),
-    t('تسليم تقرير الشهر للعميل', 'review', 'p-mona', 'ops', iso(2), 'متوسط'),
-  ];
-
-  return {
-    company: { name: 'K&M Digital', tagline: 'المقر الافتراضي' },
-    departments,
-    people,
-    tasks,
-    updatedAt: Date.now(),
-    version: 1,
-  };
-}
-
-function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return makeDemo();
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.people) || !Array.isArray(parsed.tasks)) return makeDemo();
-    return parsed;
-  } catch {
-    return makeDemo();
-  }
-}
-
-let data = load();
+let data = { ...empty };
 const subs = new Set();
 
-export function getData() { return data; }
-export function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
-function emit() { subs.forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } }); }
+export const getData = () => data;
+export const getUser = () => data.user;
+export const can = (key) => !!(data.can && data.can[key]);
+export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+const emit = () => subs.forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
 
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage full or blocked */ }
-}
-
-export function update(fn) {
-  fn(data);
-  data.updatedAt = Date.now();
-  save();
+function apply(payload) {
+  if (!payload || !payload.user) {
+    data = { ...empty, user: null };
+  } else {
+    data = { ...empty, ...payload };
+  }
   emit();
+  return data;
 }
 
-export function resetDemo() {
-  data = makeDemo();
-  save();
-  emit();
+/** Load the session + data. Returns the logged-in user or null. */
+export async function init() {
+  const payload = await call('/api/bootstrap');
+  apply(payload);
+  return data.user;
 }
 
-/* ---------- helpers ---------- */
+async function mutate(path, body, method = 'POST') {
+  const payload = await call(path, { method, body });
+  apply(payload);
+  return payload;
+}
+
+/* ------------------------------- mutations ------------------------------- */
+
+export const login = (email, password) => mutate('/api/login', { email, password });
+export const logout = async () => { await call('/api/logout', { method: 'POST' }); data = { ...empty }; };
+
+export const createTask = (body) => mutate('/api/tasks', body);
+export const patchTask = (id, body) => mutate(`/api/tasks/${id}`, body, 'PATCH');
+export const deleteTask = (id) => mutate(`/api/tasks/${id}`, null, 'DELETE');
+export const commentTask = (id, text) => mutate(`/api/tasks/${id}/comment`, { text });
+
+export const createPerson = (body) => mutate('/api/people', body);
+export const patchPerson = (id, body) => mutate(`/api/people/${id}`, body, 'PATCH');
+export const deletePerson = (id) => mutate(`/api/people/${id}`, null, 'DELETE');
+
+export const createDept = (body) => mutate('/api/departments', body);
+export const patchDept = (id, body) => mutate(`/api/departments/${id}`, body, 'PATCH');
+export const deleteDept = (id) => mutate(`/api/departments/${id}`, null, 'DELETE');
+
+export const createLead = (body) => mutate('/api/leads', body);
+export const patchLead = (id, body) => mutate(`/api/leads/${id}`, body, 'PATCH');
+export const deleteLead = (id) => mutate(`/api/leads/${id}`, null, 'DELETE');
+
+export const saveSettings = (body) => mutate('/api/settings', body);
+export const createInvite = (body) => mutate('/api/invites', body);
+export const getInvite = (token) => call(`/api/invites/${token}`);
+export const acceptInvite = (token, password) => mutate('/api/invite/accept', { token, password });
+export const changePassword = (current, next) => call('/api/password', { method: 'POST', body: { current, next } });
+export const wipeDemo = () => mutate('/api/settings/wipe-demo', {});
+
+/* -------------------------------- helpers -------------------------------- */
+
 export const personById = (id) => data.people.find((p) => p.id === id);
 export const deptById = (id) => data.departments.find((d) => d.id === id);
 export const taskById = (id) => data.tasks.find((t) => t.id === id);
+export const leadById = (id) => data.leads.find((l) => l.id === id);
 export const tasksOf = (personId) => data.tasks.filter((t) => t.ownerId === personId);
 export const tasksInDept = (deptId) => data.tasks.filter((t) => t.deptId === deptId);
 export const peopleInDept = (deptId) => data.people.filter((p) => p.deptId === deptId);
-
 export const isOpen = (t) => t.state !== 'done';
+
+/** Can the signed-in user move this task? Mirrors the server rules. */
+export function canEditTask(t) {
+  const u = data.user;
+  if (!u || !t) return false;
+  if (u.role === 'owner') return true;
+  if (u.role === 'member') return t.deptId === u.deptId || t.ownerId === u.personId;
+  return false;
+}
 
 export function startOfToday() {
   const d = new Date();
@@ -161,6 +133,7 @@ export function dueInfo(t) {
 }
 
 export const fmtDate = (isoStr) => {
+  if (!isoStr) return '—';
   const d = new Date(isoStr);
   return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
 };
