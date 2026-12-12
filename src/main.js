@@ -12,6 +12,8 @@ const welcome = document.getElementById('welcome');
 const hint = document.getElementById('hint');
 const joystick = document.getElementById('joystick');
 const stick = document.getElementById('stick');
+const crosshair = document.getElementById('crosshair');
+const lookHint = document.getElementById('lookHint');
 
 let renderer;
 let scene;
@@ -19,6 +21,13 @@ let camera;
 let office;
 let rig;
 let is2D = false;
+let entered = false; // past the welcome card
+
+function showLookHint() {
+  if (!lookHint || !rig) return;
+  if (is2D || !entered || rig.locked || rig.touchOnly) { lookHint.hidden = true; return; }
+  lookHint.hidden = false;
+}
 
 function webglAvailable() {
   try {
@@ -67,6 +76,19 @@ function boot() {
     rig.pos.set(0, 0, 5.0);
     rig.apply();
   }
+
+  /* mouse look: click once to capture the pointer, move the mouse to look, Esc to release */
+  rig.onLockChange = (on) => {
+    if (crosshair) crosshair.hidden = !on;
+    if (lookHint) lookHint.hidden = true;
+    if (on) hint.classList.add('hide');
+    else showLookHint();
+  };
+  rig.onLockError = (permanent) => {
+    // no pointer lock here (some embedded browsers refuse it): drag-look still works
+    if (crosshair) crosshair.hidden = true;
+    showLookHint();
+  };
 
   /* UI wiring */
   initUI({
@@ -131,8 +153,10 @@ function boot() {
   document.getElementById('startBtn').addEventListener('click', () => {
     welcome.classList.add('hide');
     setTimeout(() => { welcome.style.display = 'none'; }, 320);
+    entered = true;
     hint.classList.remove('hide');
     setTimeout(() => hint.classList.add('hide'), 9000);
+    showLookHint();
   });
   document.getElementById('start2dBtn').addEventListener('click', () => {
     welcome.classList.add('hide');
@@ -162,7 +186,9 @@ function boot() {
       }).filter(Boolean);
       // people win over the department zone box that surrounds them
       const hs = resolved.find((x) => x.type === 'person') || resolved[0];
+      if (window.__office) window.__office.lastTap = { x, y, hits: resolved.map((h) => h.type + ':' + (h.id || '')) };
       if (hs) {
+        rig.unlock();
         if (hs.type === 'person') openPanel('person', hs.id);
         else if (hs.type === 'dept') openPanel('dept', hs.id);
         else if (hs.type === 'board') openPanel('board');
@@ -170,6 +196,7 @@ function boot() {
         return;
       }
     }
+    if (window.__office) window.__office.lastTap = { x, y, hits: [] };
     const fh = raycaster.intersectObject(office.floor, false);
     if (fh.length) rig.walkTo(fh[0].point.x, fh[0].point.z);
   };
@@ -177,6 +204,7 @@ function boot() {
   /* hover cursor */
   let hoverTick = 0;
   renderer.domElement.addEventListener('pointermove', (e) => {
+    if (rig.locked) return;
     const now = performance.now();
     if (now - hoverTick < 90) return;
     hoverTick = now;
@@ -250,7 +278,9 @@ function setMode(twoD) {
     // the floating 3D shortcuts would sit on top of the 2D heading
     if (sceneActions) sceneActions.style.display = 'none';
     modeBtn.textContent = 'عرض 3D';
-    if (rig) rig.enabled = false;
+    if (rig) { rig.unlock(); rig.enabled = false; }
+    if (crosshair) crosshair.hidden = true;
+    if (lookHint) lookHint.hidden = true;
   } else {
     hide2D();
     sceneHost.style.display = '';
@@ -259,6 +289,7 @@ function setMode(twoD) {
     modeBtn.textContent = 'عرض 2D';
     if (rig) { rig.enabled = true; rig.apply(); }
     onResize();
+    showLookHint();
   }
   closePanel();
 }
