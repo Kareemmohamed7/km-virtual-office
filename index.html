@@ -27,11 +27,13 @@
       <button data-nav="home" class="active">المقر 3D</button>
       <button data-nav="board">لوحة المهام</button>
       <button data-nav="today">لوحة اليوم</button>
+      <button data-nav="crm">العملاء</button>
       <button data-nav="map">الخريطة</button>
+      <button data-nav="integrations">التكاملات</button>
       <button data-nav="settings">الإعدادات</button>
     </nav>
     <div class="top-actions">
-      <span class="demo-chip" title="كل الأسماء والأقسام والمهام هنا تجريبية وقابلة للحذف">بيانات تجريبية</span>
+      <span class="user-chip" id="userChip" hidden></span>
       <button class="ghost" id="modeToggle">عرض 2D</button>
     </div>
   </header>
@@ -78,6 +80,42 @@
 
     <div class="toast" id="toast" hidden></div>
   </main>
+</div>
+
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <div class="logo big">K<span>&amp;</span>M</div>
+    <h1>دخول المقر</h1>
+    <p>سجّل دخولك بحسابك، وهتلاقي نفس الشغل من أي جهاز.</p>
+    <form id="loginForm">
+      <div class="field"><label>الإيميل</label><input name="email" type="email" autocomplete="username" required /></div>
+      <div class="field"><label>الباسورد</label><input name="password" type="password" autocomplete="current-password" required /></div>
+      <button class="primary" type="submit" style="width:100%">دخول</button>
+      <div class="login-err" id="loginErr" hidden></div>
+    </form>
+    <div class="login-demo">
+      <div class="login-demo-title">حسابات جاهزة للتجربة</div>
+      <div class="login-demo-row">
+        <button class="ghost" type="button" data-demo="member">موظف التشغيل</button>
+        <button class="ghost" type="button" data-demo="client">عميل</button>
+      </div>
+      <p class="login-note">حساب المالك بإيميلك والباسورد اللي وصلك. الحسابين التانيين تجريبيين بباسورد <b>Demo1234!</b> عشان تجرب الصلاحيات.</p>
+    </div>
+  </div>
+</div>
+<div class="login" id="invite" hidden>
+  <div class="login-card">
+    <div class="logo big">K<span>&amp;</span>M</div>
+    <h1 id="inviteTitle">دعوة دخول</h1>
+    <p id="inviteSub">حدد باسوردك وادخل على المقر.</p>
+    <form id="inviteForm">
+      <div class="field"><label>الباسورد الجديد</label><input name="password" type="password" minlength="8" autocomplete="new-password" required /></div>
+      <div class="field"><label>تأكيد الباسورد</label><input name="confirm" type="password" minlength="8" autocomplete="new-password" required /></div>
+      <button class="primary" type="submit" style="width:100%">حفظ ودخول</button>
+      <div class="login-err" id="inviteErr" hidden></div>
+    </form>
+    <p class="login-note">الباسورد لازم 8 حروف على الأقل. انت اللي بتختاره، ومحدش بيشوفه.</p>
+  </div>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>
