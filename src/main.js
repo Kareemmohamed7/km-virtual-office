@@ -294,15 +294,84 @@ function animate() {
 }
 
 /* ---------- start ---------- */
-if (!webglAvailable()) {
-  document.getElementById('scene').innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#93a4c4;font-size:14px;padding:24px;text-align:center">جهازك مش بيدعم 3D هنا، بس كل الشغل موجود في عرض 2D.</div>';
-  initUI({});
-  show2D();
-  is2D = true;
-  modeBtn.textContent = 'عرض 3D';
-  welcome.classList.add('hide');
-  setTimeout(() => { welcome.style.display = 'none'; }, 10);
-} else {
+function fillUserChip() {
+  const u = S.getUser();
+  const chip = document.getElementById('userChip');
+  if (!u || !chip) return;
+  const roleLabel = u.role === 'owner' ? 'المالك' : u.role === 'member' ? 'فريق' : 'عميل';
+  chip.textContent = `${u.name} · ${roleLabel}`;
+  chip.hidden = false;
+}
+
+function applyRoleUI() {
+  const u = S.getUser();
+  if (!u) return;
+  fillUserChip();
+  document.querySelectorAll('.nav [data-nav]').forEach((b) => {
+    const k = b.dataset.nav;
+    if (k === 'settings') b.hidden = !S.can('manageSettings');
+    if (k === 'crm') b.hidden = !S.can('viewCrm');
+  });
+  if (u.role === 'client') {
+    const h1 = document.querySelector('.welcome-card h1');
+    const p = document.querySelector('.welcome-card p');
+    if (h1) h1.textContent = 'بوابة عميل K&M Digital';
+    if (p) p.textContent = 'هنا تشوف شغلك معنا: المهام اللي في مشروعك وحالتها. مفيش تفاصيل داخلية للفريق.';
+    document.querySelectorAll('.nav [data-nav="settings"], .nav [data-nav="crm"]').forEach((b) => { b.hidden = true; });
+  }
+}
+
+function showLogin() {
+  const login = document.getElementById('login');
+  const main = document.getElementById('main');
+  const topbar = document.querySelector('.topbar');
+  if (!login) return;
+  login.hidden = false;
+  if (main) main.style.display = 'none';
+  if (topbar) topbar.style.display = 'none';
+  const form = document.getElementById('loginForm');
+  const errBox = document.getElementById('loginErr');
+  const submit = async (email, password) => {
+    errBox.hidden = true;
+    try {
+      await S.login(email, password);
+      window.location.reload();
+    } catch (e) {
+      errBox.textContent = e.message || 'مش قادر أدخل';
+      errBox.hidden = false;
+    }
+  };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    submit(String(fd.get('email') || '').trim(), String(fd.get('password') || ''));
+  });
+  const demo = {
+    member: ['mona@kmdigital.demo', 'Demo1234!'],
+    client: ['client@kmdigital.demo', 'Demo1234!'],
+  };
+  login.querySelectorAll('[data-demo]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const pair = demo[b.dataset.demo];
+      if (!pair) return;
+      form.querySelector('[name=email]').value = pair[0];
+      form.querySelector('[name=password]').value = pair[1];
+      submit(pair[0], pair[1]);
+    });
+  });
+}
+
+function bootApp() {
+  if (!webglAvailable()) {
+    document.getElementById('scene').innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#93a4c4;font-size:14px;padding:24px;text-align:center">جهازك مش بيدعم 3D هنا، بس كل الشغل موجود في عرض 2D.</div>';
+    initUI({});
+    show2D();
+    is2D = true;
+    modeBtn.textContent = 'عرض 3D';
+    welcome.classList.add('hide');
+    setTimeout(() => { welcome.style.display = 'none'; }, 10);
+    return;
+  }
   // wait for a real layout before starting the renderer (guards a zero-size first paint)
   let tries = 0;
   const startWhenSized = () => {
@@ -315,3 +384,68 @@ if (!webglAvailable()) {
   };
   startWhenSized();
 }
+
+async function startInvite(token) {
+  const invite = document.getElementById('invite');
+  const login = document.getElementById('login');
+  const main = document.getElementById('main');
+  const topbar = document.querySelector('.topbar');
+  if (!invite) return;
+  if (login) login.hidden = true;
+  if (main) main.style.display = 'none';
+  if (topbar) topbar.style.display = 'none';
+  invite.hidden = false;
+  const title = document.getElementById('inviteTitle');
+  const sub = document.getElementById('inviteSub');
+  const errBox = document.getElementById('inviteErr');
+  const form = document.getElementById('inviteForm');
+  try {
+    const info = await S.getInvite(token);
+    if (!info.valid) {
+      sub.textContent = info.reason === 'used' ? 'اللينك ده اتستخدم خلاص.' : 'اللينك ده انتهت صلاحيته.';
+      form.hidden = true;
+      return;
+    }
+    title.textContent = info.mode === 'reset' ? 'تعيين باسورد جديد' : `أهلاً ${info.personName || ''}`;
+    sub.textContent = `الحساب: ${info.email} — اختار باسوردك وادخل.`;
+  } catch (e) {
+    sub.textContent = e.message || 'اللينك مش صحيح';
+    form.hidden = true;
+    return;
+  }
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    const password = String(fd.get('password') || '');
+    const confirm = String(fd.get('confirm') || '');
+    errBox.hidden = true;
+    if (password !== confirm) { errBox.textContent = 'الباسوردين مش متطابقين'; errBox.hidden = false; return; }
+    if (password.length < 8) { errBox.textContent = 'الباسورد لازم 8 حروف على الأقل'; errBox.hidden = false; return; }
+    try {
+      await S.acceptInvite(token, password);
+      window.location.replace('/');
+    } catch (e) {
+      errBox.textContent = e.message || 'مش قادر أحفظ الباسورد';
+      errBox.hidden = false;
+    }
+  });
+}
+
+async function start() {
+  const inviteToken = new URLSearchParams(location.search).get('invite');
+  if (inviteToken) { await startInvite(inviteToken); return; }
+  let user = null;
+  try {
+    user = await S.init();
+  } catch (e) {
+    console.error('bootstrap failed', e);
+  }
+  if (!user) {
+    showLogin();
+    return;
+  }
+  applyRoleUI();
+  bootApp();
+}
+
+start();
