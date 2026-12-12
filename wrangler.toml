@@ -1,0 +1,17 @@
+name = "km-office"
+main = "worker/index.js"
+compatibility_date = "2025-06-01"
+
+# Static frontend (Vite build output) served by the same Worker.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "km-office"
+database_id = "1f89cae1-3c32-4bd5-9432-d7fc58c3d5ec"
+
+[observability]
+enabled = true
